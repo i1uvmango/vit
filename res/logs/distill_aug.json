@@ -1,0 +1,18 @@
+{
+  "cnn_aug_teacher": {
+    "test_acc": 0.9083,
+    "final_train_acc": 0.9844444444444445
+  },
+  "vit_noaug": 0.6951,
+  "vit_kd_noaug": 0.6997,
+  "vit_aug_noKD": 0.7923,
+  "vit_aug_kd": {
+    "test_acc": 0.7936,
+    "gap": 0.07471111111111117,
+    "cls_head_acc": 0.7957,
+    "distill_head_acc": 0.7932,
+    "avg_acc": 0.7936,
+    "train_time_sec": 78.71840071678162
+  },
+  "delta_kd_given_aug": 0.0012999999999999678
+}

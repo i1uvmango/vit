@@ -1,0 +1,26 @@
+{
+  "base": "d6_e256",
+  "runs": {
+    "4": {
+      "heads": 4,
+      "params": 3195146,
+      "test_acc": 0.6966,
+      "train_val_gap": 0.2985777777777777,
+      "train_time_sec": 56.94869017601013
+    },
+    "8": {
+      "heads": 8,
+      "params": 3195146,
+      "test_acc": 0.6924,
+      "train_val_gap": 0.2994,
+      "train_time_sec": 64.24689531326294
+    },
+    "16": {
+      "heads": 16,
+      "params": 3195146,
+      "test_acc": 0.698,
+      "train_val_gap": 0.2986,
+      "train_time_sec": 93.31980490684509
+    }
+  }
+}

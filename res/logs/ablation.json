@@ -1,0 +1,35 @@
+{
+  "vit_noaug": {
+    "params": 3195146,
+    "test_acc": 0.6951,
+    "final_train_acc": 1.0,
+    "final_val_acc": 0.6946,
+    "train_time_sec": 65.18263101577759
+  },
+  "hybrid_noaug": {
+    "params": 3218730,
+    "test_acc": 0.6709,
+    "final_train_acc": 1.0,
+    "final_val_acc": 0.6678,
+    "train_time_sec": 66.95677399635315
+  },
+  "vit_aug": {
+    "params": 3195146,
+    "test_acc": 0.7923,
+    "final_train_acc": 0.8699333333333333,
+    "final_val_acc": 0.7804,
+    "train_time_sec": 66.67113018035889
+  },
+  "hybrid_aug": {
+    "params": 3218730,
+    "test_acc": 0.7676,
+    "final_train_acc": 0.9003111111111111,
+    "final_val_acc": 0.7648,
+    "train_time_sec": 67.95891404151917
+  },
+  "cnn_ref": 0.8365,
+  "delta_noaug": -0.0242,
+  "delta_aug": -0.024700000000000055,
+  "best_cell": "ViT +Aug",
+  "augment_ops": "RandomCrop(32, padding=4) + RandomHorizontalFlip()"
+}

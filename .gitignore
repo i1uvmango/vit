@@ -1,0 +1,25 @@
+# Python virtual environment (5.6G)
+venv/
+
+# Data — official CIFAR-10 (regenerate via src/prepare_data.py); 314M
+data/
+
+# Model checkpoints (95M weights; reproducible by re-running)
+checkpoints/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Belt-and-suspenders: never commit large binaries
+*.parquet
+*.npy
+*.pt
+*.pth
+
+# Local editor / assistant config
+.claude/
+
+# Course-provided assignment PDF (not redistributed)
+*.pdf

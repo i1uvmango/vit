@@ -1,0 +1,29 @@
+{
+  "vit_nokd": {
+    "test_acc": 0.6951,
+    "gap": 0.3054,
+    "params": 3195146
+  },
+  "cnn_teacher": {
+    "test_acc": 0.8365,
+    "params": 2777674
+  },
+  "hybrid_ref": {
+    "test_acc": 0.6709
+  },
+  "vit_kd": {
+    "test_acc": 0.6997,
+    "gap": 0.3006,
+    "params": 3198228,
+    "cls_head_acc": 0.6992,
+    "distill_head_acc": 0.7,
+    "avg_acc": 0.6997,
+    "train_time_sec": 78.8091869354248
+  },
+  "delta_kd": 0.0045999999999999375,
+  "config": {
+    "distill_alpha": 0.5,
+    "teacher": "cnn_baseline.pt",
+    "aug": false
+  }
+}
