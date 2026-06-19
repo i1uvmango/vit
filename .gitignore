@@ -1,25 +1,17 @@
-# Python virtual environment (5.6G)
+# Python virtual environment (5.6G) — excluded per request
 venv/
 
-# Data — official CIFAR-10 (regenerate via src/prepare_data.py); 314M
-data/
-
-# Model checkpoints (95M weights; reproducible by re-running)
-checkpoints/
-
-# Python caches
+# Python build artifacts (regenerated automatically)
 __pycache__/
 *.pyc
 *.pyo
 
-# Belt-and-suspenders: never commit large binaries
-*.parquet
-*.npy
-*.pt
-*.pth
-
-# Local editor / assistant config
+# Local assistant/editor config
 .claude/
 
-# Course-provided assignment PDF (not redistributed)
-*.pdf
+# Files exceeding GitHub's hard 100MB-per-file limit.
+# Regenerate with:  cd data && curl HF parquet && cd .. && python src/prepare_data.py
+# (see README "데이터 준비"). Everything else — incl. checkpoints/ and the rest
+# of data/ — IS committed.
+data/train.parquet
+data/train_data.npy
