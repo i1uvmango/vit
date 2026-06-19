@@ -1,4 +1,4 @@
-# Vision Transformer 실험 설계 & 리포트
+# Vision Transformer 리포트
 ### CIFAR-10 Image Classification — 구조적 특성과 성능 분석
 
 > 모든 수치·그림은 본 저장소의 코드(`src/`)로 **직접 학습**해 얻은 결과이며, 외부 결과를 인용하지 않았습니다.
@@ -52,6 +52,7 @@
 - **H5.** conv stem의 효과는 overfitting이 augmentation으로 통제된 환경에서 더 명확해질 것이다(Δ_aug > Δ_noaug). 이는 §7.2가 검증하는 §7.1의 명시된 한계이다. → **Figure 11a, 11f**
 - **H6.** embed 고정 시 head 수는 param-neutral이라 acc·gap 영향이 depth/embed보다 작고, head_dim이 과소해지는 지점(heads=16)에서만 소폭 저하될 것이다. → **Figure 7e**
 - **H7.** CNN 우위가 학습된 결정 함수에 있다면, DeiT distillation token으로 CNN teacher의 예측을 ViT에 전이하면 student가 no-KD 대비 개선되어 teacher 쪽으로 다가갈 것이다(§7.1 구조 이식 실패와 대조). → **Figure 12**
+- **H8.** §7.3에서 KD가 무력했던 핵심 원인이 *teacher의 train 암기(acc 1.0)*라면, augmentation으로 teacher를 재학습해 train 암기를 깨면 dark knowledge가 살아나 ViT+Aug 위에 KD가 추가 이득을 줄 것이다(§7.3 한계의 직접 검증). → **Figure 13**
 
 ---
 
@@ -102,6 +103,8 @@
 **결과 기록.**
 - 최종 **test accuracy = 0.6951**
 - 최종 train accuracy = **1.0000** / val accuracy = **0.6946**
+
+> **수치 일관성 주석.** 본 baseline(0.6951)은 `run_baselines.py`의 ViT run이고, 이후 §4 patch4(0.6924)·§5 d6_e256(0.6924)·§5.1 heads=8(0.6924)은 동일 config를 **별도 스크립트의 독립 run**으로 학습한 결과입니다 — 같은 config라도 run-to-run RNG 노이즈(데이터로더 워커 등)로 ±0.003 정도 변동이 납니다. 본 리포트는 각 실험에서 동시에 학습된 run 간 차이만 비교에 사용하므로(예: §5의 6개 capacity run, §5.1의 3개 head run) 결론에는 영향이 없습니다.
 
 **해석 (각 답은 위 Figure를 근거로).**
 
@@ -243,11 +246,11 @@
 
 **가설.** CNN의 우위가 conv tokenizer(locality) 때문이라면, param 동일 조건의 Hybrid가 ViT를 개선해 CNN 쪽으로 격차를 좁힐 것이다.
 
-### Figure 10. Twist evidence — Hybrid vs ViT baseline
+### Figure 10 (10a/10b/10c). Twist evidence — 10a test accuracy · 10b train–val gap · 10c learning curve
 ![Figure 10](res/fig10_twist.png)
 
-### Figure 10b. Attention rollout 비교 (baseline ViT vs Hybrid, baseline 오답 샘플)
-![Figure 10b](res/fig10b_attention_compare.png)
+### Figure 10d. Attention rollout 비교 (baseline ViT vs Hybrid, baseline 오답 샘플)
+![Figure 10d](res/fig10d_attention_compare.png)
 
 **결과.**
 
@@ -259,9 +262,9 @@
 
 **해석 (가설은 plot으로 반증됨 — 정직한 결과).**
 
-- **정량:** param을 통제하니 Hybrid는 ViT를 **개선하지 못했다**(0.671 < 0.695, Figure 10a). 과적합도 오히려 약간 커졌다(gap 0.332 vs 0.305, Figure 10c). **CNN 격차(0.837)는 전혀 메워지지 않았다.** → 위 가설은 **반증**.
-- **학습 동역학:** Figure 10b(곡선)에서 Hybrid는 epoch 1–2에서만 약간 앞서다(초반 최적화 가속) **epoch 4부터 ViT가 추월**해 끝까지 우위를 유지. 즉 locality는 **최적화를 살짝 돕지만 최종 일반화는 못 바꿨다**.
-- **정성(attention):** Figure 10b에서 Hybrid의 rollout은 baseline보다 **공간적으로 더 연속적·집중적**(예: horse/automobile에서 객체에 더 뭉침)이다 — conv stem의 국소 평활화 효과. 그러나 이 어려운 오답 자체는 고치지 못했다.
+- **정량:** param을 통제하니 Hybrid는 ViT를 **개선하지 못했다**(0.671 < 0.695, Figure 10a). 과적합도 오히려 약간 커졌다(gap 0.332 vs 0.305, Figure 10b). **CNN 격차(0.837)는 전혀 메워지지 않았다.** → 위 가설은 **반증**.
+- **학습 동역학:** Figure 10c(곡선)에서 Hybrid는 epoch 1–2에서만 약간 앞서다(초반 최적화 가속) **epoch 4부터 ViT가 추월**해 끝까지 우위를 유지. 즉 locality는 **최적화를 살짝 돕지만 최종 일반화는 못 바꿨다**.
+- **정성(attention):** Figure 10d에서 Hybrid의 rollout은 baseline보다 **공간적으로 더 연속적·집중적**(예: horse/automobile에서 객체에 더 뭉침)이다 — conv stem의 국소 평활화 효과. 그러나 이 어려운 오답 자체는 고치지 못했다.
 - **결론(핵심 통찰):** **CNN의 CIFAR-10 우위는 tokenization(앞단 conv) 하나로 설명되지 않는다.** 단일 conv stem은 국소 평활성만 주입할 뿐, CNN의 본질인 **전 계층에 걸친 conv hierarchy(다단계 translation equivariance + 공간 pooling + 다중 스케일 특징)** 가 빠져 있다. 또한 param 통제·무증강 조건에서 늘어난 구조 bias는 일반화가 아니라 암기로 흡수되어(실험 3과 동일 메커니즘) gap만 키웠다.
 
 **한계.** conv stem이 1개층으로 얕다 — 더 깊은 conv stem은 결과를 바꿀 수 있으나, 그 경우 param이 늘어 attribution이 흐려진다(본 실험은 attribution 명확성을 우선). augmentation을 켰다면 Hybrid가 과적합을 덜 했을 가능성도 있다 → **이 한계를 §7.2에서 직접 검증한다.**
@@ -296,7 +299,7 @@
 ### Figure 11f. conv-stem Δ 비교 (H5 전용 근거)
 ![Figure 11f](res/fig11f_convstem_delta.png)
 
-**Stage 1 — ViT+Aug (H4 검증).** 목적: augmentation이 ViT 과적합을 줄이는가. **결과:** ViT가 0.6951→**0.7923**(**+9.7%p**, Figure 11a)로 뛰고, train–val gap이 0.305→**0.090**으로 약 1/3로 급감(Figure 11c). Figure 11b에서 +Aug의 train loss는 0으로 붕괴하지 않고(no-aug는 epoch 20에 ~0) val accuracy가 0.79 부근에서 **plateau에 도달**(마지막 ~10 epoch 평탄)함을 확인 — 30 epoch로 수렴 완료, 신규 수치는 하한이 아님. ViT+Aug(0.792)는 CNN(0.837)과의 격차를 14.1%p → **4.4%p**로 좁힌다. → **H4 강하게 지지.**
+**Stage 1 — ViT+Aug (H4 검증).** 목적: augmentation이 ViT 과적합을 줄이는가. **결과:** ViT가 0.6951→**0.7923**(**+9.7%p**, Figure 11a)로 뛰고, train–val gap이 0.305→**0.090**으로 약 1/3로 급감(Figure 11c). Figure 11b에서 +Aug의 train loss는 0으로 붕괴하지 않고(no-aug는 epoch 20에 ~0) val accuracy가 0.79 부근에서 **plateau에 도달**(마지막 ~10 epoch 평탄)함을 확인 — 30 epoch로 수렴 완료, 신규 수치는 하한이 아님. ViT+Aug(0.792)는 CNN(0.837, no-aug)과의 격차를 14.1%p → **4.4%p**로 좁힌다. → **H4 강하게 지지.** *(주: CNN에도 같은 augmentation을 주면 함께 향상되므로 4.4%p는 "공정한 아키텍처 격차의 상한"이 아니라 **ViT 자체 개선의 크기**로 읽어야 한다 — 실제로 §7.4의 CNN+Aug teacher는 0.908로 이 갭이 더 벌어진다.)*
 
 **Stage 2 — Hybrid+Aug (H5 검증).** 목적: 과적합이 통제된 환경에서 conv stem 효과가 더 명확해지는가(Δ_aug > Δ_noaug). **결과(Figure 11a, 11f):**
 - `Δ_noaug = 0.6709 − 0.6951 = −0.0242`
@@ -353,7 +356,42 @@
 
 > **[강조]** teacher는 학습 내내 `requires_grad=False` + `eval()`로 **freeze**했고 forward만 수행한다(grad·BN 통계 갱신 없음). CLS-only baseline 경로는 `distill_token=False`로 보존된다. distill 토큰 점은 별개 실험이라 Figure 7(param scatter)에 넣지 않았다.
 
-**한계.** no-aug·hard distillation·alpha=0.5 단일 조건만 시험(soft KD, KD+aug, temperature 스윕 미시험). teacher가 train을 암기한 것이 신호 부재의 핵심 원인이므로, augmentation으로 teacher가 *새 입력*을 보게 하면 KD 이득이 살아날 수 있다(미검증 가설). teacher-student 용량 차이도 통제하지 않았다.
+**한계.** no-aug·hard distillation·alpha=0.5 단일 조건만 시험(soft KD, KD+aug, temperature 스윕 미시험). teacher가 train을 암기한 것이 신호 부재의 핵심 원인이므로, augmentation으로 teacher가 *새 입력*을 보게 하면 KD 이득이 살아날 수 있다(미검증 가설). teacher-student 용량 차이도 통제하지 않았다. → **§7.4가 이 미검증 가설(H8)을 직접 검증한다.**
+
+---
+
+### 7.4 Augmented-teacher KD (H8 검증 — §7.3 한계의 후속)
+
+**동기.** §7.3에서 KD가 +0.46%p에 그친 *유일한* 메커니즘 진단은 "teacher가 train을 암기(acc 1.0)해 hard 라벨 = 참라벨"이었다(Figure 12e: CLS/distill/avg 세 head 동일). 이는 **신호 부재(uninformative probe)** — 전이 가능성을 검출할 채널이 비어 있던 vacuous test다. §7.3 한계로 남긴 가설을 H8로 정식화하고, augmentation으로 teacher 암기를 깨서 채널을 열었을 때 KD 이득이 살아나는지 측정한다.
+
+**설정 & 변수 통제.** teacher = CNN을 **augmentation(crop+flip)으로 재학습**(`cnn_aug.pt`, test 0.9083, **train acc 0.984 — 암기 깨짐 확인**). student = §7.3과 **완전히 동일한** ViT+distillation 토큰 구조(3.20M+3K)를 **augmentation + KD**로 학습. 마진 변수(encoder, epoch 30, seed 42, AdamW, lr 3e-4, batch 256, bf16, α=0.5) §7.3과 동일. 비교 기준은 **ViT+Aug (no KD) = 0.7923**(§7.2 재사용)이며, **Δ_KD|aug = test(ViT+Aug+KD) − test(ViT+Aug)** 가 augmentation 위의 KD 한계 이득을 직접 측정한다. No-Aug 두 cell(§7.3)은 그대로 재사용해 4 cell(no-aug × ±KD) 비교 동일성을 유지.
+
+### Figure 13a. 4-cell 정확도 (no-aug/±KD × ±aug) + CNN+Aug teacher reference
+![Figure 13a](res/fig13a_kd_aug.png)
+
+### Figure 13b. Per-head accuracy — augmentation이 dark knowledge를 만들었나
+![Figure 13b](res/fig13b_heads_aug.png)
+
+### Figure 13c. Confusion matrix (best cell = ViT+Aug+KD)
+![Figure 13c](res/fig13c_kd_aug_confusion.png)
+
+| | test acc | gap | params |
+|---|---|---|---|
+| ViT (no-aug, no-KD) | 0.6951 | 0.305 | 3.20M |
+| ViT + KD (no-aug, §7.3) | 0.6997 | 0.301 | 3.20M (+3K) |
+| ViT + Aug (no-KD, §7.2) | 0.7923 | 0.090 | 3.20M |
+| **ViT + Aug + KD** | **0.7936** | **0.075** | 3.20M (+3K) |
+| CNN + Aug (teacher, 참고) | **0.9083** (train 0.984) | — | 2.78M |
+
+**해석 (Figure 13 근거).**
+
+1. **정량 (Figure 13a): Δ_KD|aug = +0.0013 (+0.13%p)**. §7.3의 +0.46%p보다도 작은 노이즈 수준. gap은 0.090 → 0.075로 살짝 감소했으나 정확도 이득(<0.2%p)과 분리하기 어려운 작은 변화. ViT+Aug+KD(0.794)는 CNN+Aug teacher(0.908)와 여전히 **−11.5%p** 떨어져 있다.
+2. **dark knowledge 진단 (Figure 13b — H8의 핵심 검증).** no-aug KD에서 CLS-head(0.699) ≈ distill-head(0.700) ≈ avg(0.700) 세 head가 동일해 distill 신호가 무의미했다(§7.3). **aug KD에서도** CLS-head(0.796) ≈ distill-head(0.793) ≈ avg(0.794)로 **세 head가 여전히 동일**하다 — teacher의 train acc는 1.0 → 0.984로 떨어졌지만, **student도 같은 augmented sample**을 보므로 그 페어 위에서 teacher 예측은 여전히 참라벨에 강하게 정렬돼 있다. 즉 "teacher 암기 깨짐"이 곧 "student가 보는 페어 위 dark knowledge"를 의미하지 않는다.
+3. **결론 (H8 반증).** teacher 측 augmentation으로 train 암기를 깨도 KD 이득은 +0.13%p로 살아나지 않았다 — 본 setup에서 distillation token이 가져갈 추가 신호가 사실상 0임이 **두 조건(±aug)에서 모두** 확인됐다. CNN→ViT 격차 메우기의 결정적 레버는 여전히 **augmentation 그 자체(§7.2, +9.7%p)** 이며, **DeiT-KD는 본 setup(소규모·동일 입력 변형·hard distillation)에서 작동하지 않는다**.
+
+> **[강조 — KD 결과의 정확한 해석.]** §7.3과 §7.4의 KD 결과(+0.46%p, +0.13%p)는 "지식 전이가 무력하다"는 일반 명제의 증거가 **아니다** — 두 실험 모두 **distillation 채널이 비어 있던 uninformative probe**다(Figure 12e, 13b의 head 동일성이 직접 증거). 본 실험은 §7.3 한계를 정직하게 후속 검증해 채널을 열려 했으나 표준 setup에서는 채널이 열리지 않음을 보였을 뿐이다. teacher-student 입력 분리·soft KD·temperature·alpha 스윕 등은 향후 과제로 남겨둔다.
+
+**한계.** ① teacher와 student가 같은 augmented sample을 본다는 setup이 신호 부재의 핵심 원인 — "teacher만 추가 변형을 본다"는 강한 비대칭 KD는 미시도. ② α=0.5·hard·30 epoch 단일 조건. ③ soft KD(KL+temperature) 미비교. ④ teacher 용량(2.78M, 0.908)이 student(3.20M, 0.792)보다 훨씬 강해 student 측 학습 여력이 한계는 아닐 가능성도 있음.
 
 ---
 
@@ -371,9 +409,11 @@
 | Figure 7e | Head 수 스윕 (param-neutral, heads vs acc/gap) | `res/fig07e_head_sweep.png` | ✅ |
 | Figure 8 | Confusion matrix (ViT) | `res/fig08_confusion.png` | ✅ |
 | Figure 9 (+9b) | Wrong examples + attention rollout | `res/fig09*.png` | ✅ |
-| Figure 10 (+10b) | Twist evidence + attention 비교 | `res/fig10*.png` | ✅ |
+| Figure 10 (10a/10b/10c) | Twist evidence (acc/gap/curve) | `res/fig10_twist.png` | ✅ |
+| Figure 10d | Attention rollout 비교 (ViT vs Hybrid) | `res/fig10d_attention_compare.png` | ✅ |
 | Figure 11 (a~f) | Augmentation ablation 2×2 (acc/curve/gap/time/confusion/Δ) | `res/fig11*.png` | ✅ |
-| Figure 12 (a~e) | DeiT KD (acc/curve/gap/confusion/per-head) | `res/fig12*.png` | ✅ |
+| Figure 12 (a~e) | DeiT KD no-aug (acc/curve/gap/confusion/per-head) | `res/fig12*.png` | ✅ |
+| Figure 13 (a~c) | Augmented-teacher KD (4-cell acc / per-head / confusion) | `res/fig13*.png` | ✅ |
 
 ---
 
@@ -384,12 +424,13 @@
 - **H3 (용량↑ 시 과적합이 성능보다 먼저): 지지됨.** Figure 7c에서 용량을 키울수록 gap이 0.139→0.30+로 급증하나 test acc는 거의 정체. 더 작은 d4_e128이 더 큰 모델들을 능가(Figure 7).
 - **H6 (head 수는 param-neutral이라 둔감): 부분 지지.** Figure 7e에서 heads 4/8/16의 params가 동일(3.20M)한데 acc spread 0.56%p·gap ~0.299 불변으로 depth/embed보다 훨씬 둔감(둔감성 지지). 단 head_dim=16에서도 저하 없음(저하 예측은 미지지) — head는 정확도엔 거의 무관, heads=16은 시간만 +63%.
 - **Twist 가설 (conv stem이 격차를 메운다): 반증됨.** Figure 10에서 param 통제 Hybrid가 ViT를 개선 못 함(0.671 vs 0.695). → CNN 우위는 tokenization이 아니라 전체 conv 구조에서 옴.
-- **H4 (augmentation이 gap↓·accuracy↑): 지지됨.** Figure 11a/11c에서 ViT는 0.695→0.792(+9.7%p), gap 0.305→0.090으로 급감. Hybrid도 0.671→0.768(+9.7%p), gap 0.332→0.136. augmentation이 ViT 과적합을 가장 강하게 완화하는 단일 레버였다(작은 patch 다음으로 큰 개선).
+- **H4 (augmentation이 gap↓·accuracy↑): 지지됨.** Figure 11a/11c에서 ViT는 0.695→0.792(+9.7%p), gap 0.305→0.090으로 급감. Hybrid도 0.671→0.768(+9.7%p), gap 0.332→0.136. **baseline(patch4) 대비 단일 레버 최대 개선은 augmentation(+9.7%p)** 이며, 다음이 patch축 변경(patch4→patch2, +4.3%p)이다 — 즉 작은 데이터에서 일반화를 직접 공략하는 두 레버가 가장 강력하다.
 - **H5 (aug 통제 시 conv stem 효과↑): 반증됨(Case C).** Figure 11f에서 Δ_noaug=−0.0242 ≈ Δ_aug=−0.0247로, conv stem의 열세는 augmentation 유무와 **무관(invariant)**. 즉 §7.1의 "Twist 가설 반증"은 과적합 통제 후에도 **유지·강화**된다 — Hybrid 열세는 과적합 부산물이 아니라 구조적 성질이다.
-- **H7 (KD로 함수 전이 시 개선): 반증됨(Case B).** Figure 12a에서 ViT+KD 0.6997 ≈ no-KD 0.6951(+0.46%p), gap도 0.30 불변(Figure 12c). Figure 12e에서 distill-head(0.700)=CLS-head(0.699)로 teacher 신호가 추가되지 않음 — teacher가 train을 암기(acc 1.0)해 무증강 hard 라벨이 참라벨과 같아진 탓. 구조 이식(§7.1)에 이어 지식 전이도 무증강 격차를 못 메운다.
-- **3축 메커니즘 종합 (구조 vs 데이터 vs 지식).** ViT 결손을 보완하는 세 경로를 같은 무증강 조건에서 비교: ① **구조 이식**(Hybrid conv stem, §7.1·Figure 10) **−2.4%p**, ② **데이터 정규화**(augmentation, §7.2·Figure 11) **+9.7%p**, ③ **지식 전이**(DeiT-KD, §7.3·Figure 12) **+0.46%p**. → 구조·지식 전이는 무력했고 **데이터 정규화만 작동**했다 = 격차의 핵심은 아키텍처가 아니라 **소규모 데이터에서의 과적합**이다.
+- **H7 (KD로 함수 전이 시 개선): 검출 불가(vacuous test).** Figure 12a에서 ViT+KD 0.6997 ≈ no-KD 0.6951(+0.46%p), Figure 12e에서 distill-head(0.700)=CLS-head(0.699)로 distill 신호가 추가되지 않음 — 원인은 **과적합이 아니라 신호 부재**다: teacher가 train을 암기(acc 1.0)해 무증강 hard 라벨 ≈ 참라벨이라, distillation 채널이 처음부터 비어 있었다. 따라서 H7은 *반증*이 아니라 **uninformative probe**로 판정.
+- **H8 (augmented teacher로 채널을 열면 KD 이득 회복): 반증됨.** Figure 13a에서 Δ_KD|aug = +0.13%p, Figure 13b에서 aug KD의 CLS(0.796) ≈ distill(0.793) ≈ avg(0.794)로 **세 head가 여전히 동일**. teacher train acc가 1.0 → 0.984로 떨어져 암기는 깨졌지만, student도 같은 augmented sample을 보므로 그 페어 위에서 teacher 예측은 참라벨에 강하게 정렬돼 채널이 여전히 열리지 않았다. 본 setup에서 DeiT-KD는 작동하지 않음이 두 조건(±aug)에서 확정.
+- **2-레버 + KD 곁가지 종합.** ViT 결손을 메우는 두 robust 결과: ① **구조 이식 실패**(Hybrid conv stem, §7.1 −2.4%p; §7.2에서 Δ가 aug 유무에 invariant — Figure 11f) — 과적합 통제 후에도 유지되는 **강건한 반증**. ② **데이터 정규화 작동**(augmentation, §7.2 +9.7%p) — 단일 레버 최대 개선. KD(§7.3·§7.4)는 두 조건(±aug)에서 모두 distill-head가 CLS-head와 같아 distillation 채널이 비어 있던 **방법론적 곁가지**로, "지식 전이가 무력하다"의 증거가 아니라 **본 setup의 hard-distillation이 채널을 열지 못함의 증거**다. 결론의 하중은 Hybrid(robust) + Aug(큰 효과)가 진다.
 
-> **Discussion 한 줄 요약.** ViT의 CIFAR-10 결손은 본질적으로 **데이터·정규화 문제**다. CNN 우위를 ViT에 이식하려 세 경로를 시험했으나 — **구조 이식**(Hybrid §7.1, −2.4%p)도 **지식 전이**(DeiT-KD §7.3, +0.46%p)도 무증강 과적합에 갇혀 실패했고, 오직 **데이터 정규화**(augmentation §7.2, +9.7%p)만이 결정적이었다. 즉 CNN의 우위는 토크나이저 구조나 출력 함수 하나로 환원되지 않으며(H2), 가장 효과적인 두 레버는 **작은 patch(H1)** 와 **augmentation(H4)** — 둘 다 "작은 데이터에서의 일반화"를 직접 공략한다. 용량 확대(H3)·head 수(H6)·conv stem(H5)·KD(H7)는 그 구조적 격차를 좁히지 못했다."
+> **Discussion 한 줄 요약.** ViT의 CIFAR-10 결손은 본질적으로 **데이터·정규화 문제**다. **구조 이식**(Hybrid §7.1, −2.4%p; aug에 invariant §7.2)이 robust하게 반증하고 **데이터 정규화**(augmentation §7.2, +9.7%p)가 단일 레버 최대 개선을 낸다 — 이 두 결과가 결론의 핵심 하중을 진다. **지식 전이**(DeiT-KD §7.3·§7.4)는 본 setup에서 distillation 채널이 비어 있어 ±aug 모두 head 동일성이 관측됐고, "전이 무력"의 증거가 아니라 **hard-distillation의 채널 부재 사례**로 격하한다. 가장 효과적인 두 레버는 **작은 patch(H1)** 와 **augmentation(H4)** — 둘 다 "작은 데이터에서의 일반화"를 직접 공략한다. 용량 확대(H3)·head 수(H6)·conv stem(H5)는 그 구조적 격차를 좁히지 못했다.
 
 ---
 
@@ -425,7 +466,8 @@ python src/run_capacity.py    # STEP 4: depth×embed 6종 (Fig 7*)
 python src/run_headsweep.py   # STEP 4b: head 수 스윕 4/8/16 (Fig 7e) — heads=8은 json 재사용
 python src/run_twist.py       # STEP 5: Hybrid CNN+ViT (Fig 10*)
 python src/run_ablation.py    # STEP 6: augmentation 2×2 ablation (Fig 11*) — no-aug는 json 재사용
-python src/run_distill.py     # STEP 7: DeiT knowledge distillation (Fig 12*) — CNN teacher 재사용
+python src/run_distill.py     # STEP 7: DeiT knowledge distillation no-aug (Fig 12*) — CNN teacher 재사용
+python src/run_distill_aug.py # STEP 7b: KD with augmented teacher (Fig 13*) — H8 검증, CNN+Aug 새로 학습
 python src/diagnose.py        # 진단 수치(혼동쌍·gap·attention) 출력
 ```
 - 모든 그림 → `res/`, epoch별 로그 csv → `res/logs/`, 결과 요약 json → `res/logs/*.json`, 가중치 → `checkpoints/`.
@@ -451,4 +493,5 @@ python src/diagnose.py        # 진단 수치(혼동쌍·gap·attention) 출력
 4. **Model capacity** depth{2,4,6}×embed{128,256} → 크게 ≠ 좋음, 용량↑ 시 gap↑
 5. **Twist: Hybrid CNN+ViT** (param 통제 3.22M) → 0.671, 개선 없음 → 격차는 tokenization만의 문제가 아님
 6. **Augmentation ablation (2×2)** → ViT 0.695→0.792 / Hybrid 0.671→0.768 (H4 지지), conv-stem Δ는 aug에 불변(−0.024, H5 반증)
-7. **Knowledge Distillation (DeiT)** → ViT+KD 0.700 ≈ no-KD 0.695(+0.46%p, H7 반증). teacher가 train 암기→dark knowledge 부재. 구조·지식 전이 모두 무증강 격차 못 메움 → 데이터 정규화만 유효
+7. **Knowledge Distillation (DeiT, no-aug)** → ViT+KD 0.700 ≈ no-KD 0.695 (+0.46%p). per-head 동일(CLS=distill=avg) → distillation 채널이 비어 있음(H7 검출 불가, uninformative probe)
+8. **Augmented-teacher KD (§7.4, H8 검증)** → CNN+Aug teacher(0.908, train 0.984) → ViT+Aug+KD 0.7936 vs ViT+Aug(no KD) 0.7923 (Δ_KD|aug = +0.13%p). aug 후에도 per-head(0.796/0.793/0.794) 동일 → student도 같은 augmented sample을 보면 채널이 여전히 열리지 않음. H8 반증, 본 setup 결론: **2-레버(Aug + 작은 patch)만 결정적, KD는 곁가지**

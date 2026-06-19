@@ -105,7 +105,7 @@ def main():
     masks_vit = [attention_rollout(vit, h_img[i], device) for i in wrong]
     masks_hyb = [attention_rollout(hybrid, h_img[i], device) for i in wrong]
     plots.attention_compare(imgs, {"ViT baseline": masks_vit, "Hybrid": masks_hyb},
-                            caps, R("fig10b_attention_compare.png"), 10,
+                            caps, R("fig10d_attention_compare.png"), 10,
                             "Attention rollout: ViT baseline vs Hybrid (baseline-wrong samples)")
 
     save_results("twist", {"hybrid": hyb,
